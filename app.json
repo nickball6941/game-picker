@@ -18,7 +18,8 @@
       "adaptiveIcon": {
         "backgroundColor": "#1a1a2e"
       },
-      "useNextNotificationsApi": true
+      "useNextNotificationsApi": true,
+      "package": "com.nick6941.gamepicker"
     },
     "plugins": [
       [
