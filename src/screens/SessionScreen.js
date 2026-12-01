@@ -18,6 +18,8 @@ export default function SessionScreen({ route, navigation }) {
   const { user } = useAuth();
   const [session, setSession] = useState(null);
   const [gamePool, setGamePool] = useState([]);
+  // Look up a game's picture by title (covers picks saved before thumbnails were stored)
+  const thumbFor = (title) => gamePool.find((g) => g.title === title)?.thumbnail || null;
   const [results, setResults] = useState([]);
   const [playerProfiles, setPlayerProfiles] = useState({});
   const [picking, setPicking] = useState(false);
@@ -48,7 +50,7 @@ export default function SessionScreen({ route, navigation }) {
             setPicking(false);
             setShuffleDisplay('');
             if (data.pickedGameTitle) {
-              setPickedGame({ title: data.pickedGameTitle });
+              setPickedGame({ title: data.pickedGameTitle, thumbnail: data.pickedGameThumbnail || null });
               Animated.sequence([
                 Animated.spring(scaleAnim, { toValue: 1.2, useNativeDriver: true }),
                 Animated.spring(scaleAnim, { toValue: 1, useNativeDriver: true }),
@@ -155,6 +157,7 @@ export default function SessionScreen({ route, navigation }) {
           pickingState: 'done',
           pickingShuffleTitle: '',
           pickedGameTitle: picked.title,
+          pickedGameThumbnail: picked.thumbnail || null,
         });
 
         // Celebration animation
@@ -184,6 +187,7 @@ export default function SessionScreen({ route, navigation }) {
   const saveResult = async (picked) => {
     await db.collection('sessions').doc(sessionId).collection('results').add({
       gameTitle: picked.title,
+      gameThumbnail: picked.thumbnail || null,
       pickedBy: user.uid,
       pickedByName: session.playerNames[user.uid] || 'Unknown',
       pickedAt: firebase.firestore.FieldValue.serverTimestamp(),
@@ -247,6 +251,7 @@ export default function SessionScreen({ route, navigation }) {
     for (const game of selected) {
       await db.collection('sessions').doc(sessionId).collection('results').add({
         gameTitle: game.title,
+        gameThumbnail: game.thumbnail || null,
         pickedBy: user.uid,
         pickedByName: session.playerNames[user.uid] || 'Unknown',
         pickedAt: ts,
@@ -374,7 +379,14 @@ export default function SessionScreen({ route, navigation }) {
               </View>
             ) : pickedGame ? (
               <View style={styles.resultBox}>
-                <Text style={styles.resultEmoji}>🎮</Text>
+                {(pickedGame.thumbnail || thumbFor(pickedGame.title)) ? (
+                  <Image
+                    source={{ uri: pickedGame.thumbnail || thumbFor(pickedGame.title) }}
+                    style={styles.resultImage}
+                  />
+                ) : (
+                  <Text style={styles.resultEmoji}>🎮</Text>
+                )}
                 <Text style={styles.resultText}>{pickedGame.title}</Text>
                 <Text style={styles.resultSubtext}>has been chosen!</Text>
               </View>
@@ -477,6 +489,13 @@ export default function SessionScreen({ route, navigation }) {
           {results.map((r, i) => (
             <View key={r.id} style={styles.resultItem}>
               <Text style={styles.resultItemRound}>#{results.length - i}</Text>
+              {(r.gameThumbnail || thumbFor(r.gameTitle)) ? (
+                <Image source={{ uri: r.gameThumbnail || thumbFor(r.gameTitle) }} style={styles.playlistThumb} />
+              ) : (
+                <View style={[styles.playlistThumb, styles.playlistThumbPlaceholder]}>
+                  <Text style={{ fontSize: 16 }}>🎮</Text>
+                </View>
+              )}
               <View style={styles.resultItemInfo}>
                 <Text style={styles.resultItemGame}>{r.gameTitle}</Text>
                 <Text style={styles.resultItemBy}>Picked by {r.pickedByName}</Text>
@@ -634,6 +653,12 @@ const styles = StyleSheet.create({
     minHeight: 180,
     borderWidth: 2,
     borderColor: '#16c79a',
+  },
+  resultImage: {
+    width: 220,
+    height: 124,
+    borderRadius: 12,
+    marginBottom: 12,
   },
   resultEmoji: {
     fontSize: 40,

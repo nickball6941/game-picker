@@ -10,8 +10,6 @@ import {
   Alert,
 } from 'react-native';
 import { auth, db, firebase } from '../config/firebase';
-import RawAsyncStorage from '@react-native-async-storage/async-storage';
-const AsyncStorage = RawAsyncStorage?.default || RawAsyncStorage;
 
 const AVATAR_COLORS = ['#e94560', '#0f3460', '#533483', '#e94560', '#16c79a', '#f5a623'];
 
@@ -48,10 +46,8 @@ export default function LoginScreen() {
           lastSeen: firebase.firestore.FieldValue.serverTimestamp(),
           createdAt: firebase.firestore.FieldValue.serverTimestamp(),
         });
-        await AsyncStorage.setItem('auth_credentials', JSON.stringify({ email: email.trim(), password }));
       } else {
         await auth.signInWithEmailAndPassword(email.trim(), password);
-        await AsyncStorage.setItem('auth_credentials', JSON.stringify({ email: email.trim(), password }));
       }
     } catch (err) {
       Alert.alert('Error', err.message);
