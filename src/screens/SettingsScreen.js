@@ -185,7 +185,7 @@ export default function SettingsScreen() {
         </>
       )}
 
-      {/* Account Section */}}
+      {/* Account Section */}
       <Text style={styles.sectionTitle}>Account</Text>
       <View style={styles.card}>
         <View style={styles.settingRow}>

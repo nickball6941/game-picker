@@ -42,6 +42,7 @@ export default function LoginScreen() {
           displayName: displayName.trim(),
           displayNameLower: displayName.trim().toLowerCase(),
           email: email.trim(),
+          emailLower: email.trim().toLowerCase(),
           avatarColor: AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)],
           online: true,
           lastSeen: firebase.firestore.FieldValue.serverTimestamp(),

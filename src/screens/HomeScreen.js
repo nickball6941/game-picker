@@ -161,7 +161,10 @@ export default function HomeScreen({ navigation }) {
     setSearching(true);
     setSearchResult(null);
     try {
-      let snap = await db.collection('users').where('email', '==', q).get();
+      let snap = await db.collection('users').where('emailLower', '==', q).get();
+      if (snap.empty) {
+        snap = await db.collection('users').where('email', '==', q).get();
+      }
       if (snap.empty) {
         snap = await db.collection('users').where('displayNameLower', '==', q).get();
       }
@@ -212,10 +215,10 @@ export default function HomeScreen({ navigation }) {
     if (sessionSnap.exists) {
       const d = sessionSnap.data();
       await db.collection('sessions').doc(invite.sessionId).update({
-        playerUids: [...d.playerUids, user.uid],
-        playerNames: { ...d.playerNames, [user.uid]: profile?.displayName || 'Player' },
-        playerColors: { ...d.playerColors, [user.uid]: profile?.avatarColor || '#0f3460' },
-        turnOrder: [...d.turnOrder, user.uid],
+        playerUids: firebase.firestore.FieldValue.arrayUnion(user.uid),
+        [`playerNames.${user.uid}`]: profile?.displayName || 'Player',
+        [`playerColors.${user.uid}`]: profile?.avatarColor || '#0f3460',
+        turnOrder: firebase.firestore.FieldValue.arrayUnion(user.uid),
       });
       sendPushNotification(d.hostId, '👋 Player Joined!', `${profile?.displayName || 'Someone'} joined your session!`, {
         type: 'playerJoined',
