@@ -28,21 +28,27 @@ export function AuthProvider({ children }) {
     }
   };
 
-  // Try to auto-login from saved credentials
+  // One-time migration: older builds saved the email+password in plain text.
+  // Delete it right away; if Firebase has no saved session yet, use it once to
+  // sign in so nobody gets logged out by this update.
   useEffect(() => {
-    const tryAutoLogin = async () => {
+    const migrateOldLogin = async () => {
+      let saved = null;
       try {
-        const saved = await AsyncStorage.getItem('auth_credentials');
-        if (saved && !auth.currentUser) {
+        saved = await AsyncStorage.getItem('auth_credentials');
+        if (!saved) return;
+        await AsyncStorage.removeItem('auth_credentials');
+        if (typeof auth.authStateReady === 'function') await auth.authStateReady();
+        else await new Promise((r) => { const u = auth.onAuthStateChanged(() => { u(); r(); }); });
+        if (!auth.currentUser) {
           const { email, password } = JSON.parse(saved);
           await auth.signInWithEmailAndPassword(email, password);
         }
       } catch (e) {
-        // Saved credentials invalid, clear them
-        await AsyncStorage.removeItem('auth_credentials');
+        console.log('Old login migration failed:', e?.message || e);
       }
     };
-    tryAutoLogin();
+    migrateOldLogin();
   }, []);
 
   // Listen to auth state

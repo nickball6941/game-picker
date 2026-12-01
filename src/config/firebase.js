@@ -2,7 +2,10 @@
 import firebase from 'firebase/compat/app';
 import 'firebase/compat/auth';
 import 'firebase/compat/firestore';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getApp } from 'firebase/app';
+import { initializeAuth, getReactNativePersistence } from 'firebase/auth';
+import RawAsyncStorage from '@react-native-async-storage/async-storage';
+const AsyncStorage = RawAsyncStorage?.default || RawAsyncStorage;
 
 const firebaseConfig = {
   apiKey: 'AIzaSyChehJ1QEQqMeDy7iHJmeJ1oXOnh-mo1hg',
@@ -17,6 +20,13 @@ const firebaseConfig = {
 
 if (!firebase.apps.length) {
   firebase.initializeApp(firebaseConfig);
+  // Keep the Firebase session on the device (secure refresh token), so the
+  // app stays signed in without storing the user's password.
+  try {
+    initializeAuth(getApp(), { persistence: getReactNativePersistence(AsyncStorage) });
+  } catch (e) {
+    console.log('initializeAuth skipped:', e?.message || e);
+  }
 }
 
 export const auth = firebase.auth();
