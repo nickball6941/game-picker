@@ -23,7 +23,6 @@
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#1a1a2e"
       },
-      "useNextNotificationsApi": true,
       "package": "com.nick6941.gamepicker"
     },
     "plugins": [

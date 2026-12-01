@@ -52,6 +52,19 @@ export function AuthProvider({ children }) {
         setUser(firebaseUser);
         if (firebaseUser) {
           await setPresence(firebaseUser.uid, true);
+          // Backfill search fields for accounts made before friend search existed
+          try {
+            const snap = await db.collection('users').doc(firebaseUser.uid).get();
+            const d = snap.data() || {};
+            const patch = {};
+            if (firebaseUser.email && !d.emailLower) patch.emailLower = firebaseUser.email.toLowerCase();
+            if (d.displayName && !d.displayNameLower) patch.displayNameLower = d.displayName.toLowerCase();
+            if (Object.keys(patch).length) {
+              await db.collection('users').doc(firebaseUser.uid).set(patch, { merge: true });
+            }
+          } catch (e) {
+            console.log('Profile backfill failed:', e?.message || e);
+          }
           // Register for push notifications
           registerForPushNotifications(firebaseUser.uid).catch(console.log);
         }
