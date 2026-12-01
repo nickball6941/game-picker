@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import RawAsyncStorage from '@react-native-async-storage/async-storage';
 const AsyncStorage = RawAsyncStorage?.default || RawAsyncStorage;
 import { auth, db, firebase } from '../config/firebase';
@@ -10,6 +11,22 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  const setPresence = async (uid, online) => {
+    if (!uid) return;
+    try {
+      await db.collection('users').doc(uid).set(
+        {
+          online,
+          lastSeen: firebase.firestore.FieldValue.serverTimestamp(),
+          lastActiveAt: firebase.firestore.FieldValue.serverTimestamp(),
+        },
+        { merge: true }
+      );
+    } catch (e) {
+      console.log('Presence update failed:', e?.message || e);
+    }
+  };
 
   // Try to auto-login from saved credentials
   useEffect(() => {
@@ -34,10 +51,7 @@ export function AuthProvider({ children }) {
       try {
         setUser(firebaseUser);
         if (firebaseUser) {
-          await db.collection('users').doc(firebaseUser.uid).set(
-            { online: true, lastSeen: firebase.firestore.FieldValue.serverTimestamp() },
-            { merge: true }
-          );
+          await setPresence(firebaseUser.uid, true);
           // Register for push notifications
           registerForPushNotifications(firebaseUser.uid).catch(console.log);
         }
@@ -48,6 +62,39 @@ export function AuthProvider({ children }) {
     });
     return unsub;
   }, []);
+
+  // Track app lifecycle and keep presence fresh while app is active.
+  useEffect(() => {
+    if (!user?.uid) return undefined;
+
+    const uid = user.uid;
+    let currentState = AppState.currentState;
+
+    const onAppStateChange = (nextState) => {
+      const wasActive = currentState === 'active';
+      const isActive = nextState === 'active';
+      currentState = nextState;
+
+      if (!wasActive && isActive) {
+        setPresence(uid, true);
+      } else if (wasActive && !isActive) {
+        setPresence(uid, false);
+      }
+    };
+
+    const appStateSub = AppState.addEventListener('change', onAppStateChange);
+    const heartbeat = setInterval(() => {
+      if (currentState === 'active') {
+        setPresence(uid, true);
+      }
+    }, 45000);
+
+    return () => {
+      appStateSub.remove();
+      clearInterval(heartbeat);
+      setPresence(uid, false);
+    };
+  }, [user?.uid]);
 
   // Listen to profile changes
   useEffect(() => {
@@ -65,10 +112,7 @@ export function AuthProvider({ children }) {
 
   const logout = async () => {
     if (user) {
-      await db.collection('users').doc(user.uid).set(
-        { online: false, lastSeen: firebase.firestore.FieldValue.serverTimestamp() },
-        { merge: true }
-      );
+      await setPresence(user.uid, false);
     }
     await AsyncStorage.removeItem('auth_credentials');
     await auth.signOut();

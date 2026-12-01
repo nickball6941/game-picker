@@ -53,6 +53,7 @@ export default function ProfileScreen() {
     }
     await db.collection('users').doc(user.uid).update({
       displayName: displayName.trim(),
+      displayNameLower: displayName.trim().toLowerCase(),
     });
     setEditing(false);
   };

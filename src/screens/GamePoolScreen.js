@@ -116,6 +116,56 @@ export default function GamePoolScreen() {
     setSuggestions([]);
   };
 
+  const backfillThumbnails = async () => {
+    const missing = games.filter((g) => !g.thumbnail && g.rawgId);
+    const missingNoId = games.filter((g) => !g.thumbnail && !g.rawgId);
+    const total = missing.length + missingNoId.length;
+    if (total === 0) {
+      Alert.alert('All Good', 'All games already have thumbnails.');
+      return;
+    }
+    Alert.alert(
+      'Refresh Thumbnails',
+      `Fetching thumbnails for ${total} game(s). This may take a moment.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Go',
+          onPress: async () => {
+            let updated = 0;
+            // Games with rawgId — fetch directly
+            for (const game of missing) {
+              try {
+                const res = await fetch(`https://api.rawg.io/api/games/${game.rawgId}?key=${RAWG_KEY}`);
+                const data = await res.json();
+                if (data.background_image) {
+                  await db.collection('gamePool').doc(game.id).update({ thumbnail: data.background_image });
+                  updated++;
+                }
+              } catch (e) { /* skip */ }
+            }
+            // Games without rawgId — search by title
+            for (const game of missingNoId) {
+              try {
+                const res = await fetch(`https://api.rawg.io/api/games?key=${RAWG_KEY}&search=${encodeURIComponent(game.title)}&page_size=1&search_precise=true`);
+                const data = await res.json();
+                const thumb = data.results?.[0]?.background_image;
+                if (thumb) {
+                  await db.collection('gamePool').doc(game.id).update({
+                    thumbnail: thumb,
+                    rawgId: data.results[0].id,
+                  });
+                  updated++;
+                }
+              } catch (e) { /* skip */ }
+            }
+            Alert.alert('Done', `Updated ${updated} of ${total} games.`);
+          },
+        },
+      ]
+    );
+  };
+
   const removeGame = (game) => {
     Alert.alert('Remove Game', `Remove "${game.title}" from the pool?`, [
       { text: 'Cancel', style: 'cancel' },
@@ -182,6 +232,11 @@ export default function GamePoolScreen() {
       )}
 
       <Text style={styles.count}>{games.length} game(s) in the pool</Text>
+      {games.some((g) => !g.thumbnail) && (
+        <TouchableOpacity style={styles.refreshBtn} onPress={backfillThumbnails}>
+          <Text style={styles.refreshBtnText}>🖼️ Refresh Thumbnails</Text>
+        </TouchableOpacity>
+      )}
 
       {/* Game List */}
       <FlatList
@@ -302,9 +357,22 @@ const styles = StyleSheet.create({
   count: {
     color: '#666',
     fontSize: 13,
-    marginBottom: 10,
+    marginBottom: 6,
     marginTop: 8,
     textAlign: 'center',
+  },
+  refreshBtn: {
+    backgroundColor: '#0f3460',
+    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    alignSelf: 'center',
+    marginBottom: 10,
+  },
+  refreshBtnText: {
+    color: '#eee',
+    fontSize: 13,
+    fontWeight: '600',
   },
   gameItem: {
     backgroundColor: '#16213e',

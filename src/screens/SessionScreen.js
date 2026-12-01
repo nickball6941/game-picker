@@ -36,11 +36,30 @@ export default function SessionScreen({ route, navigation }) {
   useEffect(() => {
     const unsub = db.collection('sessions').doc(sessionId).onSnapshot((snap) => {
       if (snap.exists) {
-        setSession({ id: snap.id, ...snap.data() });
+        const data = { id: snap.id, ...snap.data() };
+        setSession(data);
+        // Drive shuffle animation on non-picker devices
+        if (data.pickingBy !== user.uid) {
+          if (data.pickingState === 'picking') {
+            setPicking(true);
+            setPickedGame(null);
+            setShuffleDisplay(data.pickingShuffleTitle || '');
+          } else if (data.pickingState === 'done') {
+            setPicking(false);
+            setShuffleDisplay('');
+            if (data.pickedGameTitle) {
+              setPickedGame({ title: data.pickedGameTitle });
+              Animated.sequence([
+                Animated.spring(scaleAnim, { toValue: 1.2, useNativeDriver: true }),
+                Animated.spring(scaleAnim, { toValue: 1, useNativeDriver: true }),
+              ]).start();
+            }
+          }
+        }
       }
     });
     return unsub;
-  }, [sessionId]);
+  }, [sessionId, user.uid]);
 
   // Listen to results
   useEffect(() => {
@@ -104,12 +123,21 @@ export default function SessionScreen({ route, navigation }) {
     setPicking(true);
     setPickedGame(null);
 
+    // Signal all players that picking has started
+    await db.collection('sessions').doc(sessionId).update({
+      pickingState: 'picking',
+      pickingBy: user.uid,
+    });
+
     // Shuffle animation - rapidly cycle through game names
     let count = 0;
     const totalCycles = 20;
-    shuffleInterval.current = setInterval(() => {
+    shuffleInterval.current = setInterval(async () => {
       const randomIdx = Math.floor(Math.random() * gamePool.length);
-      setShuffleDisplay(gamePool[randomIdx].title);
+      const shuffleTitle = gamePool[randomIdx].title;
+      setShuffleDisplay(shuffleTitle);
+      // Broadcast current shuffle title to Firestore so other players see it
+      db.collection('sessions').doc(sessionId).update({ pickingShuffleTitle: shuffleTitle });
       count++;
 
       if (count >= totalCycles) {
@@ -121,6 +149,13 @@ export default function SessionScreen({ route, navigation }) {
         setPickedGame(picked);
         setShuffleDisplay('');
         setPicking(false);
+
+        // Signal done and clear shuffle state
+        await db.collection('sessions').doc(sessionId).update({
+          pickingState: 'done',
+          pickingShuffleTitle: '',
+          pickedGameTitle: picked.title,
+        });
 
         // Celebration animation
         Animated.sequence([

@@ -40,6 +40,7 @@ export default function LoginScreen() {
         // Create user profile
         await db.collection('users').doc(cred.user.uid).set({
           displayName: displayName.trim(),
+          displayNameLower: displayName.trim().toLowerCase(),
           email: email.trim(),
           avatarColor: AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)],
           online: true,
@@ -64,7 +65,7 @@ export default function LoginScreen() {
     >
       <View style={styles.inner}>
         <Text style={styles.emoji}>🎮</Text>
-        <Text style={styles.title}>Game Picker</Text>
+        <Text style={styles.title}>PlayCycle</Text>
         <Text style={styles.subtitle}>
           {isRegister ? 'Create your account' : 'Welcome back'}
         </Text>

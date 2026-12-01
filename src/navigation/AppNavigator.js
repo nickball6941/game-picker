@@ -29,7 +29,7 @@ const DarkTheme = {
 };
 
 function TabIcon({ label, focused }) {
-  const icons = { Home: '🏠', Games: '🎮', Profile: '👤', Settings: '⚙️' };
+  const icons = { Home: '🏠', Games: '🕹️', Profile: '👤', Settings: '⚙️' };
   return (
     <Text style={{ fontSize: 22, opacity: focused ? 1 : 0.5 }}>
       {icons[label] || '•'}

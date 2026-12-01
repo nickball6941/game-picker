@@ -1,21 +1,26 @@
 {
   "expo": {
-    "name": "Game Picker",
+    "name": "PlayCycle",
     "slug": "game-picker",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
       "backgroundColor": "#1a1a2e"
     },
     "assetBundlePatterns": [
       "**/*"
     ],
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "bundleIdentifier": "com.nick6941.gamepicker"
     },
     "android": {
       "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#1a1a2e"
       },
       "useNextNotificationsApi": true,
@@ -33,6 +38,10 @@
       "eas": {
         "projectId": "0c4c663f-5c77-408d-9764-ef217bac27c1"
       }
+    },
+    "runtimeVersion": "1.0.0",
+    "updates": {
+      "url": "https://u.expo.dev/0c4c663f-5c77-408d-9764-ef217bac27c1"
     }
   }
 }

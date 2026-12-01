@@ -11,6 +11,7 @@ import {
 import Constants from 'expo-constants';
 import { db } from '../config/firebase';
 import { useAuth } from '../context/AuthContext';
+import { registerForPushNotifications, sendPushNotification } from '../utils/notifications';
 
 const isExpoGo = Constants.appOwnership === 'expo';
 
@@ -64,6 +65,33 @@ export default function SettingsScreen() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Logout', style: 'destructive', onPress: logout },
     ]);
+  };
+
+  const handleRefreshToken = async () => {
+    try {
+      const token = await registerForPushNotifications(user.uid);
+      if (token) {
+        Alert.alert('Token Refreshed', `Push token updated.\n\n...${token.slice(-12)}`);
+      } else {
+        Alert.alert('Not Available', 'Push notifications require a production build (not Expo Go).');
+      }
+    } catch (e) {
+      Alert.alert('Error', e.message);
+    }
+  };
+
+  const handleTestNotification = async () => {
+    try {
+      await sendPushNotification(
+        user.uid,
+        '🧪 Test Notification',
+        'Push notifications are working on this device!',
+        { type: 'test' }
+      );
+      Alert.alert('Sent', 'Test notification dispatched. You should receive it shortly.');
+    } catch (e) {
+      Alert.alert('Error', e.message);
+    }
   };
 
   return (
@@ -135,7 +163,29 @@ export default function SettingsScreen() {
         </View>
       </View>
 
-      {/* Account Section */}
+      {/* Push Token Section */}
+      {!isExpoGo && (
+        <>
+          <Text style={styles.sectionTitle}>Push Token</Text>
+          <View style={styles.card}>
+            <TouchableOpacity style={styles.actionRow} onPress={handleRefreshToken}>
+              <View style={styles.settingInfo}>
+                <Text style={styles.settingLabel}>🔄 Refresh Push Token</Text>
+                <Text style={styles.settingDesc}>Re-register this device for notifications</Text>
+              </View>
+            </TouchableOpacity>
+            <View style={styles.divider} />
+            <TouchableOpacity style={styles.actionRow} onPress={handleTestNotification}>
+              <View style={styles.settingInfo}>
+                <Text style={styles.settingLabel}>🧪 Send Test Notification</Text>
+                <Text style={styles.settingDesc}>Fire a test push to yourself</Text>
+              </View>
+            </TouchableOpacity>
+          </View>
+        </>
+      )}
+
+      {/* Account Section */}}
       <Text style={styles.sectionTitle}>Account</Text>
       <View style={styles.card}>
         <View style={styles.settingRow}>
@@ -149,7 +199,7 @@ export default function SettingsScreen() {
         <Text style={styles.logoutText}>Logout</Text>
       </TouchableOpacity>
 
-      <Text style={styles.version}>Game Picker v1.0.0</Text>
+      <Text style={styles.version}>PlayCycle v1.0.0</Text>
     </ScrollView>
   );
 }
@@ -183,6 +233,13 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 4,
     marginBottom: 10,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+    paddingHorizontal: 16,
   },
   settingRow: {
     flexDirection: 'row',
