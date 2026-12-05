@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { db } from '../config/firebase';
+import { arcadeNeon } from '../theme/themes';
 
 // Check if we're running in Expo Go (push not supported since SDK 53)
 const isExpoGo = Constants.appOwnership === 'expo';
@@ -63,7 +64,7 @@ export async function registerForPushNotifications(userId) {
       name: 'Default',
       importance: Notifications.AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#e94560',
+      lightColor: arcadeNeon.colors.secondary,
     });
   }
 
