@@ -1,3 +1,4 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import React, { useMemo } from 'react';
 import { NavigationContainer, DarkTheme as NavDarkTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -54,6 +55,7 @@ function useHeaderOptions() {
 
 function MainTabs() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const header = useHeaderOptions();
   return (
     <Tab.Navigator
@@ -63,9 +65,10 @@ function MainTabs() {
           backgroundColor: t.colors.tabBar,
           borderTopColor: t.colors.border,
           borderTopWidth: StyleSheet.hairlineWidth,
-          height: 64,
+          // Clear the Android gesture bar / iOS home indicator.
+          height: 64 + insets.bottom,
           paddingTop: 6,
-          paddingBottom: 8,
+          paddingBottom: 8 + insets.bottom,
         },
         tabBarLabelStyle: {
           fontFamily: t.fonts.bodySemi,

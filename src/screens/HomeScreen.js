@@ -40,11 +40,6 @@ export default function HomeScreen({ navigation }) {
   const otaId = Updates.updateId ? Updates.updateId.slice(0, 8) : 'dev';
   const appVersion = Constants.expoConfig?.version || '1.0.0';
 
-  // Set dynamic lobby title
-  useEffect(() => {
-    navigation.setOptions({ title: `Lobby (${otaId})` });
-  }, [otaId]);
-
   const timestampToMillis = (ts) => {
     if (!ts) return 0;
     if (typeof ts?.toMillis === 'function') return ts.toMillis();

@@ -23,20 +23,25 @@ export const REEL_DURATION = 3800;
 // already chosen by the weighted pick before the spin started.
 function buildStrip(pool, target) {
   const src = pool && pool.length ? pool : [target];
+  const same = (a, b) => a && b && (a.id === b.id || a.title === b.title);
+  // Random game that differs from every game in `avoid` (when the pool allows it).
+  const pick = (...avoid) => {
+    let g = src[Math.floor(Math.random() * src.length)];
+    let guard = 0;
+    while (src.length > 1 && avoid.some((a) => same(g, a)) && guard++ < 20) {
+      g = src[Math.floor(Math.random() * src.length)];
+    }
+    return g;
+  };
   const strip = [];
   for (let i = 0; i < FILLER_COUNT; i++) {
-    let g = src[Math.floor(Math.random() * src.length)];
-    // Keep the last few fillers different from the winner so the stop reads clearly.
-    if (i > FILLER_COUNT - 4 && src.length > 1) {
-      let guard = 0;
-      while ((g.id === target.id || g.title === target.title) && guard++ < 10) {
-        g = src[Math.floor(Math.random() * src.length)];
-      }
-    }
-    strip.push(g);
+    const prev = strip[strip.length - 1];
+    // Never repeat a neighbour; keep the last few fillers different from the winner
+    // so the stop reads clearly.
+    strip.push(i > FILLER_COUNT - 4 ? pick(prev, target) : pick(prev));
   }
   strip.push(target); // index FILLER_COUNT
-  strip.push(src[Math.floor(Math.random() * src.length)]); // one row peeking below
+  strip.push(pick(target)); // one row peeking below, never the winner again
   return strip;
 }
 

@@ -586,7 +586,7 @@ export default function SessionScreen({ route, navigation }) {
         {session.status === 'active' && (
           <View style={styles.activeSection}>
             {/* Turn Display */}
-            <View style={[styles.turnPill, { borderColor: currentPlayerColor }]}>
+            <View style={[styles.turnPill, { borderColor: isMyTurn ? theme.colors.primary : currentPlayerColor }]}>
               <Ionicons name={isMyTurn ? 'flash' : 'hourglass-outline'} size={16} color={isMyTurn ? theme.colors.primary : theme.colors.textSecondary} />
               <Text style={[styles.turnText, isMyTurn && { color: theme.colors.primary }]}>
                 {isMyTurn ? "It's YOUR turn!" : `${currentPlayerName}'s turn`}
