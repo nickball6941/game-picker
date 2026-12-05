@@ -1,0 +1,130 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to build (defaults to the branch selected above)
+        required: false
+        default: ''
+  push:
+    branches:
+      - master
+      - 'hark/**'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.event.inputs.ref || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # SHA-256 fingerprint of the EAS-managed upload certificate (public value).
+  # The build fails if the APK is signed with anything else.
+  EXPECTED_CERT_SHA256: 81B2D82762D3D3C5032D62F6D4ECA929C1A1B7B3E36CB4C15FA8152C262758DB
+  EXPO_UPDATES_CHANNEL: preview
+  EXPO_NO_TELEMETRY: '1'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || github.ref }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle (with cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Prebuild native Android project
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Check embedded update channel
+        run: |
+          grep -q 'expo-channel-name' android/app/src/main/AndroidManifest.xml \
+            || { echo "expo-channel-name not found in AndroidManifest.xml"; exit 1; }
+          grep -o 'EXPO_UPDATES_UPDATE_REQUEST_HEADERS_JSON[^>]*' android/app/src/main/AndroidManifest.xml || true
+          grep -o 'EXPO_RUNTIME_VERSION[^>]*' android/app/src/main/res/values/strings.xml android/app/src/main/AndroidManifest.xml || true
+
+      - name: Write keystore and configure release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then echo "ANDROID_KEYSTORE_BASE64 secret is missing"; exit 1; fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+          .github/scripts/add-release-signing.sh
+
+      - name: Build release APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          NODE_ENV: production
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+
+      - name: Verify signature
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n1)
+          "$APKSIGNER" verify --print-certs "$APK" | tee certs.txt
+          ACTUAL=$(grep -m1 'certificate SHA-256 digest' certs.txt | awk '{print toupper($NF)}')
+          echo "Expected: $EXPECTED_CERT_SHA256"
+          echo "Actual:   $ACTUAL"
+          [ "$ACTUAL" = "$EXPECTED_CERT_SHA256" ] || { echo "Signing certificate does not match the EAS keystore"; exit 1; }
+          rm -f "$RUNNER_TEMP/upload.jks"
+
+      - name: Name the APK
+        id: name
+        run: |
+          REF="${{ github.event.inputs.ref || github.ref_name }}"
+          SAFE=$(echo "$REF" | sed 's#[^A-Za-z0-9._-]#-#g')
+          SHORT=$(git rev-parse --short HEAD)
+          TAG="apk-${SAFE}-${{ github.run_number }}"
+          FILE="PlayCycle-${SAFE}-${{ github.run_number }}-${SHORT}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$FILE"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "file=$FILE" >> "$GITHUB_OUTPUT"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.name.outputs.file }}
+          path: ${{ steps.name.outputs.file }}
+          retention-days: 14
+
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.name.outputs.tag }}" "${{ steps.name.outputs.file }}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "${{ steps.name.outputs.sha }}" \
+            --prerelease \
+            --title "PlayCycle APK (${{ steps.name.outputs.ref }} #${{ github.run_number }})" \
+            --notes "Release APK (arm64-v8a) built from ${{ steps.name.outputs.ref }} at ${{ steps.name.outputs.sha }}. Update channel: preview."
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/${{ steps.name.outputs.tag }}/${{ steps.name.outputs.file }}"
+          echo "APK download: $URL"
+          echo "### APK download" >> "$GITHUB_STEP_SUMMARY"
+          echo "$URL" >> "$GITHUB_STEP_SUMMARY"
