@@ -13,7 +13,10 @@ import * as Updates from 'expo-updates';
 import Constants from 'expo-constants';
 import { db, firebase } from '../config/firebase';
 import { useAuth } from '../context/AuthContext';
+import { Ionicons } from '@expo/vector-icons';
 import PlayerCard from '../components/PlayerCard';
+import { AVATAR_COLORS, useTheme, useThemedStyles, textStyles } from '../theme';
+import { ScreenBackground, Card, GlowButton, SectionTitle, Avatar } from '../components/ui';
 import { sendPushNotification, sendPushToMultiple } from '../utils/notifications';
 
 const ONLINE_STALE_MS = 2 * 60 * 1000;
@@ -30,6 +33,8 @@ export default function HomeScreen({ navigation }) {
   const [searching, setSearching] = useState(false);
   const [showInvitePicker, setShowInvitePicker] = useState(false);
   const [selectedInvites, setSelectedInvites] = useState([]);
+  const theme = useTheme();
+  const styles = useThemedStyles(makeStyles);
 
   // OTA / build info
   const otaId = Updates.updateId ? Updates.updateId.slice(0, 8) : 'dev';
@@ -217,7 +222,7 @@ export default function HomeScreen({ navigation }) {
       await db.collection('sessions').doc(invite.sessionId).update({
         playerUids: firebase.firestore.FieldValue.arrayUnion(user.uid),
         [`playerNames.${user.uid}`]: profile?.displayName || 'Player',
-        [`playerColors.${user.uid}`]: profile?.avatarColor || '#0f3460',
+        [`playerColors.${user.uid}`]: profile?.avatarColor || AVATAR_COLORS[1],
         turnOrder: firebase.firestore.FieldValue.arrayUnion(user.uid),
       });
       sendPushNotification(d.hostId, '👋 Player Joined!', `${profile?.displayName || 'Someone'} joined your session!`, {
@@ -253,7 +258,7 @@ export default function HomeScreen({ navigation }) {
       hostName: profile?.displayName || 'Host',
       playerUids: [user.uid],
       playerNames: { [user.uid]: profile?.displayName || 'Host' },
-      playerColors: { [user.uid]: profile?.avatarColor || '#e94560' },
+      playerColors: { [user.uid]: profile?.avatarColor || AVATAR_COLORS[0] },
       status: 'waiting',
       currentTurnIndex: 0,
       turnOrder: [user.uid],
@@ -285,527 +290,354 @@ export default function HomeScreen({ navigation }) {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* Build badge */}
-      <View style={styles.badgeRow}>
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>Build v{appVersion} | OTA {otaId}</Text>
+    <ScreenBackground>
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        {/* Hero */}
+        <View style={styles.hero}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.heroHello}>Ready to play,</Text>
+            <Text style={styles.heroName} numberOfLines={1}>{profile?.displayName || 'Player'}</Text>
+          </View>
+          <Avatar profile={profile} size={52} ring ringColor={theme.colors.secondary} />
         </View>
-      </View>
-
-      {/* Active Sessions */}
-      {activeSessions.length > 0 && (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Active Sessions</Text>
-          {activeSessions.map((s) => (
-            <TouchableOpacity
-              key={s.id}
-              style={styles.sessionCard}
-              onPress={() => navigation.navigate('Session', { sessionId: s.id })}
-            >
-              <Text style={styles.sessionText}>
-                {s.status === 'waiting' ? '⏳ Waiting for players' : '🎮 Game in progress'}
-              </Text>
-              <Text style={styles.sessionPlayers}>
-                {Object.values(s.playerNames || {}).join(', ')}
-              </Text>
-              <Text style={styles.rejoinText}>Tap to rejoin →</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      )}
-
-      {/* Pending Invites */}
-      {invites.length > 0 && (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Invites</Text>
-          {invites.map((inv) => (
-            <View key={inv.id} style={styles.inviteCard}>
-              <Text style={styles.inviteText}>🎯 {inv.fromName} invited you to play!</Text>
-              <View style={styles.inviteButtons}>
-                <TouchableOpacity
-                  style={[styles.inviteBtn, styles.acceptBtnGreen]}
-                  onPress={() => acceptInvite(inv)}
-                >
-                  <Text style={styles.inviteBtnText}>Join</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.inviteBtn, styles.declineBtn]}
-                  onPress={() => declineInvite(inv)}
-                >
-                  <Text style={styles.inviteBtnText}>Pass</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          ))}
-        </View>
-      )}
-
-      {/* Incoming Friend Requests */}
-      {incomingRequests.length > 0 && (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Friend Requests</Text>
-          {incomingRequests.map((req) => (
-            <View key={req.id} style={styles.searchResultCard}>
-              <View>
-                <Text style={styles.searchResultName}>{req.fromName}</Text>
-                <Text style={styles.searchResultEmail}>wants to be friends</Text>
-              </View>
-              <View style={styles.reqBtnRow}>
-                <TouchableOpacity
-                  style={[styles.statusBtn, styles.acceptBtnGreen]}
-                  onPress={() => acceptFriendRequest(req.fromUid)}
-                >
-                  <Text style={styles.statusBtnText}>Accept</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.statusBtn, styles.declineBtn]}
-                  onPress={() => declineFriendRequest(req.fromUid)}
-                >
-                  <Text style={styles.statusBtnText}>Decline</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          ))}
-        </View>
-      )}
-
-      {/* Add Friend */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Add Friend</Text>
-        <View style={styles.searchRow}>
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search by name or email"
-            placeholderTextColor="#555"
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            onSubmitEditing={searchFriend}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          <TouchableOpacity style={styles.findBtn} onPress={searchFriend}>
-            <Text style={styles.findBtnText}>{searching ? '...' : 'Find'}</Text>
-          </TouchableOpacity>
-        </View>
-
-        {searchResult === 'none' && (
-          <Text style={styles.emptyText}>No user found.</Text>
-        )}
-
-        {searchResult && searchResult !== 'none' && (() => {
-          const status = getFriendStatus(searchResult.uid);
-          return (
-            <View style={styles.searchResultCard}>
-              <View>
-                <Text style={styles.searchResultName}>
-                  {searchResult.displayName || searchResult.email}
-                </Text>
-                <Text style={styles.searchResultEmail}>{searchResult.email}</Text>
-              </View>
-              {status === 'friends' ? (
-                <View style={[styles.statusBtn, styles.friendsBtn]}>
-                  <Text style={styles.statusBtnText}>Friends</Text>
-                </View>
-              ) : status === 'pending' ? (
-                <TouchableOpacity
-                  style={[styles.statusBtn, styles.pendingBtn]}
-                  onPress={() => cancelFriendRequest(searchResult.uid)}
-                >
-                  <Text style={styles.statusBtnText}>Cancel</Text>
-                </TouchableOpacity>
-              ) : status === 'incoming' ? (
-                <TouchableOpacity
-                  style={[styles.statusBtn, styles.acceptBtnGreen]}
-                  onPress={() => acceptFriendRequest(searchResult.uid)}
-                >
-                  <Text style={styles.statusBtnText}>Accept</Text>
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity
-                  style={[styles.statusBtn, styles.addBtn]}
-                  onPress={() => sendFriendRequest(searchResult)}
-                >
-                  <Text style={styles.statusBtnText}>Add</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          );
-        })()}
-      </View>
-
-      {/* Friends */}
-      <View style={[styles.section, styles.sectionPad]}>
-        <Text style={styles.sectionTitle}>Friends</Text>
-        {friends.length === 0 ? (
-          <Text style={styles.emptyText}>No friends yet. Search above to add some!</Text>
-        ) : (
-          friends.map((f) => (
-            <PlayerCard key={f.uid} player={{ ...f, isOnline: isPlayerOnline(f) }} />
-          ))
-        )}
-      </View>
-
-      {/* Start Session */}
-      <TouchableOpacity style={styles.createButton} onPress={openInvitePicker}>
-        <Text style={styles.createButtonText}>🎲 Start a Game Session</Text>
-      </TouchableOpacity>
-
-      {/* Invite Picker Modal */}
-      <Modal visible={showInvitePicker} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalBox}>
-            <Text style={styles.modalTitle}>Invite Friends</Text>
-            <Text style={styles.modalSub}>Select who to invite (optional)</Text>
-
-            {friends.length === 0 ? (
-              <Text style={styles.modalEmpty}>No friends to invite yet.</Text>
-            ) : (
-              friends.map((f) => {
-                const online = isPlayerOnline(f);
-                const selected = selectedInvites.includes(f.uid);
-                return (
-                  <TouchableOpacity
-                    key={f.uid}
-                    style={[styles.inviteRow, selected && styles.inviteRowSelected]}
-                    onPress={() => toggleInvite(f.uid)}
-                  >
-                    <View style={styles.inviteRowLeft}>
-                      <View style={[styles.onlineDot, { backgroundColor: online ? '#16c79a' : '#555' }]} />
-                      <Text style={styles.inviteRowName}>{f.displayName || f.email}</Text>
-                      {!online && <Text style={styles.offlineTag}> (offline)</Text>}
-                    </View>
-                    <View style={[styles.checkbox, selected && styles.checkboxSelected]}>
-                      {selected && <Text style={styles.checkmark}>✓</Text>}
-                    </View>
-                  </TouchableOpacity>
-                );
-              })
-            )}
-
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => setShowInvitePicker(false)}
-              >
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.modalStartBtn} onPress={createSession}>
-                <Text style={styles.modalStartText}>
-                  {selectedInvites.length > 0
-                    ? `Start + Invite ${selectedInvites.length}`
-                    : 'Start Solo'}
-                </Text>
-              </TouchableOpacity>
-            </View>
+        <View style={styles.badgeRow}>
+          <View style={styles.badge}>
+            <Ionicons name="hardware-chip-outline" size={12} color={theme.colors.primary} />
+            <Text style={styles.badgeText}>Build v{appVersion} | OTA {otaId}</Text>
           </View>
         </View>
-      </Modal>
-    </ScrollView>
+
+        {/* Start Session */}
+        <GlowButton
+          title="Start a Game Session"
+          icon="dice"
+          size="lg"
+          onPress={openInvitePicker}
+          style={{ marginBottom: theme.spacing.xl }}
+        />
+
+        {/* Active Sessions */}
+        {activeSessions.length > 0 && (
+          <View style={styles.section}>
+            <SectionTitle title="Active Sessions" icon="pulse" color={theme.colors.success} />
+            {activeSessions.map((s) => (
+              <Card
+                key={s.id}
+                accent={s.status === 'waiting' ? theme.colors.warning : theme.colors.success}
+                art={s.pickedGameThumbnail}
+                onPress={() => navigation.navigate('Session', { sessionId: s.id })}
+              >
+                <View style={styles.sessionRow}>
+                  <Ionicons
+                    name={s.status === 'waiting' ? 'hourglass-outline' : 'game-controller'}
+                    size={22}
+                    color={s.status === 'waiting' ? theme.colors.warning : theme.colors.success}
+                  />
+                  <Text style={styles.sessionText}>
+                    {s.status === 'waiting' ? 'Waiting for players' : 'Game in progress'}
+                  </Text>
+                </View>
+                {s.pickedGameTitle ? (
+                  <Text style={styles.sessionLastPick} numberOfLines={1}>Last pick: {s.pickedGameTitle}</Text>
+                ) : null}
+                <View style={styles.sessionFooter}>
+                  <View style={styles.avatarStack}>
+                    {(s.playerUids || []).slice(0, 5).map((uid, i) => (
+                      <Avatar
+                        key={uid}
+                        name={s.playerNames?.[uid]}
+                        color={s.playerColors?.[uid]}
+                        size={28}
+                        style={{ marginLeft: i === 0 ? 0 : -8 }}
+                      />
+                    ))}
+                    <Text style={styles.sessionPlayers} numberOfLines={1}>
+                      {Object.values(s.playerNames || {}).join(', ')}
+                    </Text>
+                  </View>
+                  <View style={styles.rejoin}>
+                    <Text style={styles.rejoinText}>Rejoin</Text>
+                    <Ionicons name="arrow-forward" size={14} color={theme.colors.primary} />
+                  </View>
+                </View>
+              </Card>
+            ))}
+          </View>
+        )}
+
+        {/* Pending Invites */}
+        {invites.length > 0 && (
+          <View style={styles.section}>
+            <SectionTitle title="Invites" icon="mail-unread" color={theme.colors.secondary} />
+            {invites.map((inv) => (
+              <Card key={inv.id} accent={theme.colors.secondary}>
+                <View style={styles.sessionRow}>
+                  <Ionicons name="game-controller-outline" size={20} color={theme.colors.secondary} />
+                  <Text style={styles.inviteText}>{inv.fromName} invited you to play!</Text>
+                </View>
+                <View style={styles.inviteButtons}>
+                  <GlowButton title="Join" icon="enter-outline" size="sm" variant="success" onPress={() => acceptInvite(inv)} />
+                  <GlowButton title="Pass" size="sm" variant="ghost" onPress={() => declineInvite(inv)} />
+                </View>
+              </Card>
+            ))}
+          </View>
+        )}
+
+        {/* Incoming Friend Requests */}
+        {incomingRequests.length > 0 && (
+          <View style={styles.section}>
+            <SectionTitle title="Friend Requests" icon="person-add" />
+            {incomingRequests.map((req) => (
+              <Card key={req.id}>
+                <View style={styles.resultRow}>
+                  <Avatar name={req.fromName} size={38} />
+                  <View style={styles.resultInfo}>
+                    <Text style={styles.searchResultName}>{req.fromName}</Text>
+                    <Text style={styles.searchResultEmail}>wants to be friends</Text>
+                  </View>
+                  <View style={styles.reqBtnRow}>
+                    <GlowButton icon="checkmark" size="sm" variant="success" onPress={() => acceptFriendRequest(req.fromUid)} />
+                    <GlowButton icon="close" size="sm" variant="ghost" onPress={() => declineFriendRequest(req.fromUid)} />
+                  </View>
+                </View>
+              </Card>
+            ))}
+          </View>
+        )}
+
+        {/* Add Friend */}
+        <View style={styles.section}>
+          <SectionTitle title="Add Friend" icon="search" />
+          <View style={styles.searchRow}>
+            <View style={styles.searchInputWrap}>
+              <Ionicons name="search" size={16} color={theme.colors.textMuted} />
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Search by name or email"
+                placeholderTextColor={theme.colors.textMuted}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                onSubmitEditing={searchFriend}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+            </View>
+            <GlowButton title="Find" size="md" variant="secondary" onPress={searchFriend} loading={searching} />
+          </View>
+
+          {searchResult === 'none' && (
+            <Text style={styles.emptyText}>No user found.</Text>
+          )}
+
+          {searchResult && searchResult !== 'none' && (() => {
+            const status = getFriendStatus(searchResult.uid);
+            return (
+              <Card>
+                <View style={styles.resultRow}>
+                  <Avatar profile={searchResult} size={38} />
+                  <View style={styles.resultInfo}>
+                    <Text style={styles.searchResultName} numberOfLines={1}>
+                      {searchResult.displayName || searchResult.email}
+                    </Text>
+                    <Text style={styles.searchResultEmail} numberOfLines={1}>{searchResult.email}</Text>
+                  </View>
+                  {status === 'friends' ? (
+                    <View style={styles.friendsTag}>
+                      <Ionicons name="people" size={14} color={theme.colors.success} />
+                      <Text style={styles.friendsTagText}>Friends</Text>
+                    </View>
+                  ) : status === 'pending' ? (
+                    <GlowButton title="Cancel" size="sm" variant="ghost" onPress={() => cancelFriendRequest(searchResult.uid)} />
+                  ) : status === 'incoming' ? (
+                    <GlowButton title="Accept" size="sm" variant="success" onPress={() => acceptFriendRequest(searchResult.uid)} />
+                  ) : (
+                    <GlowButton title="Add" icon="person-add" size="sm" variant="primary" onPress={() => sendFriendRequest(searchResult)} />
+                  )}
+                </View>
+              </Card>
+            );
+          })()}
+        </View>
+
+        {/* Friends */}
+        <View style={[styles.section, styles.sectionPad]}>
+          <SectionTitle title={`Friends${friends.length ? ` · ${friends.length}` : ''}`} icon="people" />
+          {friends.length === 0 ? (
+            <Text style={styles.emptyText}>No friends yet. Search above to add some!</Text>
+          ) : (
+            friends.map((f) => (
+              <PlayerCard key={f.uid} player={{ ...f, isOnline: isPlayerOnline(f) }} />
+            ))
+          )}
+        </View>
+
+        {/* Invite Picker Modal */}
+        <Modal visible={showInvitePicker} transparent animationType="slide">
+          <View style={styles.modalOverlay}>
+            <View style={styles.modalBox}>
+              <View style={styles.modalHandle} />
+              <Text style={styles.modalTitle}>Invite Friends</Text>
+              <Text style={styles.modalSub}>Select who to invite (optional)</Text>
+
+              {friends.length === 0 ? (
+                <Text style={styles.modalEmpty}>No friends to invite yet.</Text>
+              ) : (
+                <ScrollView style={{ maxHeight: 360 }}>
+                  {friends.map((f) => {
+                    const online = isPlayerOnline(f);
+                    const selected = selectedInvites.includes(f.uid);
+                    return (
+                      <TouchableOpacity
+                        key={f.uid}
+                        style={[styles.inviteRow, selected && styles.inviteRowSelected]}
+                        onPress={() => toggleInvite(f.uid)}
+                      >
+                        <View style={styles.inviteRowLeft}>
+                          <View>
+                            <Avatar profile={f} size={34} />
+                            <View style={[styles.onlineDot, { backgroundColor: online ? theme.colors.online : theme.colors.offline }]} />
+                          </View>
+                          <Text style={styles.inviteRowName} numberOfLines={1}>{f.displayName || f.email}</Text>
+                          {!online && <Text style={styles.offlineTag}> (offline)</Text>}
+                        </View>
+                        <View style={[styles.checkbox, selected && styles.checkboxSelected]}>
+                          {selected && <Ionicons name="checkmark" size={15} color={theme.colors.textOnPrimary} />}
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              )}
+
+              <View style={styles.modalActions}>
+                <GlowButton title="Cancel" variant="ghost" onPress={() => setShowInvitePicker(false)} style={{ flex: 1 }} />
+                <GlowButton
+                  title={selectedInvites.length > 0 ? `Start + Invite ${selectedInvites.length}` : 'Start Solo'}
+                  icon="rocket"
+                  onPress={createSession}
+                  style={{ flex: 2 }}
+                />
+              </View>
+            </View>
+          </View>
+        </Modal>
+      </ScrollView>
+    </ScreenBackground>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#1a1a2e',
-  },
-  content: {
-    padding: 16,
-    paddingBottom: 100,
-  },
-  badgeRow: {
-    alignItems: 'flex-start',
-    marginBottom: 16,
-  },
-  badge: {
-    backgroundColor: '#e94560',
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-  },
-  badgeText: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  section: {
-    marginBottom: 20,
-  },
-  sectionPad: {
-    marginBottom: 40,
-  },
-  sectionTitle: {
-    color: '#e94560',
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginBottom: 10,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-  },
-  sessionCard: {
-    backgroundColor: '#16213e',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 8,
-    borderLeftWidth: 4,
-    borderLeftColor: '#16c79a',
-  },
-  sessionText: {
-    color: '#eee',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  sessionPlayers: {
-    color: '#888',
-    fontSize: 13,
-    marginTop: 4,
-  },
-  rejoinText: {
-    color: '#16c79a',
-    fontSize: 13,
-    marginTop: 6,
-    fontWeight: '600',
-  },
-  inviteCard: {
-    backgroundColor: '#16213e',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 8,
-    borderLeftWidth: 4,
-    borderLeftColor: '#e94560',
-  },
-  inviteText: {
-    color: '#eee',
-    fontSize: 16,
-    marginBottom: 10,
-  },
-  inviteButtons: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  inviteBtn: {
-    borderRadius: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 20,
-  },
-  acceptBtnGreen: {
-    backgroundColor: '#16c79a',
-  },
-  declineBtn: {
-    backgroundColor: '#444',
-  },
-  inviteBtnText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
-  searchRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 8,
-  },
-  searchInput: {
-    flex: 1,
-    backgroundColor: '#16213e',
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    color: '#eee',
-    fontSize: 15,
-    borderWidth: 1,
-    borderColor: '#0f3460',
-  },
-  findBtn: {
-    backgroundColor: '#0f3460',
-    borderRadius: 10,
-    paddingHorizontal: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  findBtnText: {
-    color: '#eee',
-    fontWeight: 'bold',
-    fontSize: 15,
-  },
-  searchResultCard: {
-    backgroundColor: '#16213e',
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 6,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: '#0f3460',
-  },
-  searchResultName: {
-    color: '#eee',
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  searchResultEmail: {
-    color: '#888',
-    fontSize: 12,
-    marginTop: 2,
-  },
-  reqBtnRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  statusBtn: {
-    borderRadius: 8,
-    paddingVertical: 7,
-    paddingHorizontal: 14,
-  },
-  statusBtnText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 13,
-  },
-  friendsBtn: {
-    backgroundColor: '#16c79a',
-  },
-  pendingBtn: {
-    backgroundColor: '#888',
-  },
-  addBtn: {
-    backgroundColor: '#e94560',
-  },
-  createButton: {
-    backgroundColor: '#e94560',
-    borderRadius: 16,
-    padding: 18,
-    alignItems: 'center',
-    marginTop: 8,
-    elevation: 5,
-    shadowColor: '#e94560',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-  },
-  createButtonText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  emptyText: {
-    color: '#666',
-    fontSize: 14,
-    textAlign: 'center',
-    marginTop: 10,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    justifyContent: 'flex-end',
-  },
-  modalBox: {
-    backgroundColor: '#16213e',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 24,
-    paddingBottom: 40,
-  },
-  modalTitle: {
-    color: '#eee',
-    fontSize: 20,
-    fontWeight: 'bold',
-    marginBottom: 4,
-  },
-  modalSub: {
-    color: '#888',
-    fontSize: 13,
-    marginBottom: 18,
-  },
-  modalEmpty: {
-    color: '#666',
-    fontSize: 14,
-    textAlign: 'center',
-    marginVertical: 20,
-  },
-  inviteRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    marginBottom: 6,
-    backgroundColor: '#1a1a2e',
-    borderWidth: 1,
-    borderColor: '#0f3460',
-  },
-  inviteRowSelected: {
-    borderColor: '#e94560',
-    backgroundColor: '#2a1a2e',
-  },
-  inviteRowLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  onlineDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 10,
-  },
-  inviteRowName: {
-    color: '#eee',
-    fontSize: 15,
-    fontWeight: '500',
-  },
-  offlineTag: {
-    color: '#666',
-    fontSize: 12,
-  },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: '#444',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkboxSelected: {
-    backgroundColor: '#e94560',
-    borderColor: '#e94560',
-  },
-  checkmark: {
-    color: '#fff',
-    fontSize: 13,
-    fontWeight: 'bold',
-  },
-  modalActions: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 20,
-  },
-  modalCancelBtn: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#444',
-  },
-  modalCancelText: {
-    color: '#888',
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  modalStartBtn: {
-    flex: 2,
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-    backgroundColor: '#e94560',
-  },
-  modalStartText: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: 'bold',
-  },
-});
+const makeStyles = (t) => {
+  const ts = textStyles(t);
+  return StyleSheet.create({
+    container: { flex: 1 },
+    content: { padding: t.spacing.lg, paddingBottom: 100 },
+    hero: { flexDirection: 'row', alignItems: 'center', marginBottom: t.spacing.sm, marginTop: t.spacing.xs },
+    heroHello: { ...ts.small, color: t.colors.textSecondary },
+    heroName: { ...ts.display, fontSize: t.type.display.size - 2 },
+    badgeRow: { alignItems: 'flex-start', marginBottom: t.spacing.lg },
+    badge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: t.colors.primarySoft,
+      borderRadius: t.radii.pill,
+      paddingHorizontal: 12,
+      paddingVertical: 5,
+      borderWidth: 1,
+      borderColor: t.effects.glow ? t.colors.primary : t.colors.border,
+    },
+    badgeText: { ...ts.tiny, color: t.colors.primary },
+    section: { marginBottom: t.spacing.xl },
+    sectionPad: { marginBottom: t.spacing.xxxl },
+    sessionRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    sessionText: { ...ts.bodyBold, flex: 1 },
+    sessionLastPick: { ...ts.small, marginTop: 6 },
+    sessionFooter: { flexDirection: 'row', alignItems: 'center', marginTop: 12 },
+    avatarStack: { flexDirection: 'row', alignItems: 'center', flex: 1 },
+    sessionPlayers: { ...ts.tiny, color: t.colors.textSecondary, marginLeft: 8, flex: 1 },
+    rejoin: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    rejoinText: { ...ts.smallSemi, color: t.colors.primary },
+    inviteText: { ...ts.bodySemi, flex: 1 },
+    inviteButtons: { flexDirection: 'row', gap: 10, marginTop: 12 },
+    searchRow: { flexDirection: 'row', gap: 8, marginBottom: 10, alignItems: 'center' },
+    searchInputWrap: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: t.colors.surface,
+      borderRadius: t.radii.sm,
+      paddingHorizontal: 12,
+      borderWidth: 1,
+      borderColor: t.colors.border,
+    },
+    searchInput: { ...ts.body, flex: 1, paddingVertical: 11, paddingHorizontal: 8 },
+    resultRow: { flexDirection: 'row', alignItems: 'center' },
+    resultInfo: { flex: 1, marginHorizontal: 12 },
+    searchResultName: { ...ts.bodyBold },
+    searchResultEmail: { ...ts.tiny, marginTop: 2 },
+    reqBtnRow: { flexDirection: 'row', gap: 6 },
+    friendsTag: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: t.radii.pill,
+      backgroundColor: t.colors.successSoft,
+    },
+    friendsTagText: { ...ts.smallSemi, color: t.colors.success },
+    emptyText: { ...ts.small, color: t.colors.textMuted, textAlign: 'center', marginTop: 10 },
+    modalOverlay: { flex: 1, backgroundColor: t.colors.overlay, justifyContent: 'flex-end' },
+    modalBox: {
+      backgroundColor: t.colors.surface,
+      borderTopLeftRadius: t.radii.xl,
+      borderTopRightRadius: t.radii.xl,
+      borderTopWidth: t.effects.cardBorderWidth,
+      borderColor: t.effects.glow ? t.colors.primary : t.colors.border,
+      padding: t.spacing.xl,
+      paddingBottom: t.spacing.xxxl,
+    },
+    modalHandle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: t.colors.borderStrong, marginBottom: 14 },
+    modalTitle: { ...ts.title, marginBottom: 4 },
+    modalSub: { ...ts.small, marginBottom: 18 },
+    modalEmpty: { ...ts.small, color: t.colors.textMuted, textAlign: 'center', marginVertical: 20 },
+    inviteRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+      borderRadius: t.radii.sm,
+      marginBottom: 8,
+      backgroundColor: t.colors.bgAlt,
+      borderWidth: 1,
+      borderColor: t.colors.border,
+    },
+    inviteRowSelected: { borderColor: t.colors.primary, backgroundColor: t.colors.primarySoft },
+    inviteRowLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
+    onlineDot: {
+      position: 'absolute',
+      right: -1,
+      bottom: -1,
+      width: 11,
+      height: 11,
+      borderRadius: 6,
+      borderWidth: 2,
+      borderColor: t.colors.bgAlt,
+    },
+    inviteRowName: { ...ts.bodySemi, marginLeft: 12, flexShrink: 1 },
+    offlineTag: { ...ts.tiny },
+    checkbox: {
+      width: 24,
+      height: 24,
+      borderRadius: t.radii.xs,
+      borderWidth: 2,
+      borderColor: t.colors.borderStrong,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checkboxSelected: { backgroundColor: t.colors.primary, borderColor: t.colors.primary },
+    modalActions: { flexDirection: 'row', gap: 10, marginTop: 20 },
+  });
+};

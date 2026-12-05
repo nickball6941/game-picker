@@ -9,9 +9,11 @@ import {
   Platform,
   Alert,
 } from 'react-native';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { auth, db, firebase } from '../config/firebase';
+import { AVATAR_COLORS, useTheme, useThemedStyles, textStyles } from '../theme';
+import { ScreenBackground, GlowButton } from '../components/ui';
 
-const AVATAR_COLORS = ['#e94560', '#0f3460', '#533483', '#e94560', '#16c79a', '#f5a623'];
 
 export default function LoginScreen() {
   const [isRegister, setIsRegister] = useState(false);
@@ -19,6 +21,8 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [loading, setLoading] = useState(false);
+  const theme = useTheme();
+  const styles = useThemedStyles(makeStyles);
 
   const handleSubmit = async () => {
     if (!email.trim() || !password.trim()) {
@@ -56,126 +60,113 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <View style={styles.inner}>
-        <Text style={styles.emoji}>🎮</Text>
-        <Text style={styles.title}>PlayCycle</Text>
-        <Text style={styles.subtitle}>
-          {isRegister ? 'Create your account' : 'Welcome back'}
-        </Text>
+    <ScreenBackground>
+      <KeyboardAvoidingView
+        style={styles.container}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <View style={styles.inner}>
+          <View style={styles.logoWrap}>
+            <MaterialCommunityIcons name="controller-classic" size={64} color={theme.colors.primary} />
+          </View>
+          <Text style={styles.title}>PlayCycle</Text>
+          <Text style={styles.subtitle}>
+            {isRegister ? 'Create your account' : 'Welcome back, player'}
+          </Text>
 
-        {isRegister && (
-          <TextInput
-            style={styles.input}
-            placeholder="Display Name"
-            placeholderTextColor="#666"
-            value={displayName}
-            onChangeText={setDisplayName}
-            autoCapitalize="words"
+          {isRegister && (
+            <View style={styles.inputRow}>
+              <Ionicons name="person-outline" size={18} color={theme.colors.textMuted} />
+              <TextInput
+                style={styles.input}
+                placeholder="Display Name"
+                placeholderTextColor={theme.colors.textMuted}
+                value={displayName}
+                onChangeText={setDisplayName}
+                autoCapitalize="words"
+              />
+            </View>
+          )}
+
+          <View style={styles.inputRow}>
+            <Ionicons name="mail-outline" size={18} color={theme.colors.textMuted} />
+            <TextInput
+              style={styles.input}
+              placeholder="Email"
+              placeholderTextColor={theme.colors.textMuted}
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+            />
+          </View>
+
+          <View style={styles.inputRow}>
+            <Ionicons name="lock-closed-outline" size={18} color={theme.colors.textMuted} />
+            <TextInput
+              style={styles.input}
+              placeholder="Password"
+              placeholderTextColor={theme.colors.textMuted}
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+            />
+          </View>
+
+          <GlowButton
+            title={isRegister ? 'Sign Up' : 'Sign In'}
+            icon={isRegister ? 'person-add' : 'log-in-outline'}
+            onPress={handleSubmit}
+            loading={loading}
+            disabled={loading}
+            size="lg"
+            style={{ marginTop: 8 }}
           />
-        )}
 
-        <TextInput
-          style={styles.input}
-          placeholder="Email"
-          placeholderTextColor="#666"
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoCapitalize="none"
-        />
-
-        <TextInput
-          style={styles.input}
-          placeholder="Password"
-          placeholderTextColor="#666"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-        />
-
-        <TouchableOpacity
-          style={[styles.button, loading && styles.buttonDisabled]}
-          onPress={handleSubmit}
-          disabled={loading}
-        >
-          <Text style={styles.buttonText}>
-            {loading ? '...' : isRegister ? 'Sign Up' : 'Sign In'}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity onPress={() => setIsRegister(!isRegister)}>
-          <Text style={styles.switchText}>
-            {isRegister
-              ? 'Already have an account? Sign In'
-              : "Don't have an account? Sign Up"}
-          </Text>
-        </TouchableOpacity>
-      </View>
-    </KeyboardAvoidingView>
+          <TouchableOpacity onPress={() => setIsRegister(!isRegister)}>
+            <Text style={styles.switchText}>
+              {isRegister
+                ? 'Already have an account? Sign In'
+                : "Don't have an account? Sign Up"}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </KeyboardAvoidingView>
+    </ScreenBackground>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#1a1a2e',
-  },
-  inner: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 30,
-  },
-  emoji: {
-    fontSize: 60,
-    textAlign: 'center',
-    marginBottom: 10,
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#eee',
-    textAlign: 'center',
-    marginBottom: 5,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: '#888',
-    textAlign: 'center',
-    marginBottom: 30,
-  },
-  input: {
-    backgroundColor: '#16213e',
-    borderRadius: 12,
-    padding: 15,
-    color: '#eee',
-    fontSize: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#0f3460',
-  },
-  button: {
-    backgroundColor: '#e94560',
-    borderRadius: 12,
-    padding: 16,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  switchText: {
-    color: '#e94560',
-    textAlign: 'center',
-    marginTop: 20,
-    fontSize: 14,
-  },
-});
+const makeStyles = (t) => {
+  const ts = textStyles(t);
+  return StyleSheet.create({
+    container: { flex: 1 },
+    inner: { flex: 1, justifyContent: 'center', paddingHorizontal: 30 },
+    logoWrap: {
+      alignSelf: 'center',
+      width: 112,
+      height: 112,
+      borderRadius: t.radii.xl,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.colors.surface,
+      borderWidth: t.effects.cardBorderWidth,
+      borderColor: t.effects.glow ? t.colors.primary : t.colors.border,
+      marginBottom: 18,
+      ...(t.effects.glow ? t.shadows.primaryGlow : t.shadows.card),
+    },
+    title: { ...ts.display, textAlign: 'center', fontSize: t.type.display.size + 4, marginBottom: 6 },
+    subtitle: { ...ts.body, color: t.colors.textSecondary, textAlign: 'center', marginBottom: 30 },
+    inputRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: t.colors.surface,
+      borderRadius: t.radii.sm,
+      paddingHorizontal: 14,
+      marginBottom: 12,
+      borderWidth: 1,
+      borderColor: t.colors.border,
+    },
+    input: { ...ts.body, flex: 1, paddingVertical: 14, paddingHorizontal: 10, color: t.colors.text },
+    switchText: { ...ts.smallSemi, color: t.colors.primary, textAlign: 'center', marginTop: 22 },
+  });
+};
